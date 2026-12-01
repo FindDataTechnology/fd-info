@@ -1,50 +1,25 @@
-"""工具面双向断言（离线，不依赖 fastmcp）。
+#!/usr/bin/env python3
+"""工具面自证——薄入口，判据在 `fd_open_data_protocol.surface_selfcheck`。
 
-工具面台账与实现必须一一对应：台账多写的工具是幻觉，实现多出的工具是漏登。
+四条臂：manifest↔运行时双向一致、commercial 只读、行为属性齐备、级别合法。
+本仓 manifest 只列 `tool_annotations`（无 tool_groups），共享驱动按注解键推导声明集。
 """
 
 from __future__ import annotations
 
-import ast
-import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-SERVER = ROOT / "fd_info" / "server.py"
-SURFACE = ROOT / "tool-surface.json"
+from fd_open_data_protocol.surface_selfcheck import run_selfcheck
+
+REPO = Path(__file__).resolve().parents[1]
 
 
-def implemented_tools() -> set[str]:
-    tree = ast.parse(SERVER.read_text(encoding="utf-8"))
-    names: set[str] = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        for deco in node.decorator_list:
-            if isinstance(deco, ast.Attribute) and deco.attr == "tool":
-                names.add(node.name)
-    return names
+def build_server():
+    from fd_info.server import build_server as _build
 
-
-def declared_tools() -> set[str]:
-    data = json.loads(SURFACE.read_text(encoding="utf-8"))
-    return set(data["tool_annotations"])
-
-
-def main() -> int:
-    declared, implemented = declared_tools(), implemented_tools()
-    problems = []
-    if missing := declared - implemented:
-        problems.append(f"台账有、实现无：{sorted(missing)}")
-    if extra := implemented - declared:
-        problems.append(f"实现有、台账无：{sorted(extra)}")
-    if problems:
-        print("FAIL: " + "; ".join(problems))
-        return 1
-    print(f"OK: {len(declared)} tools 双向一致")
-    return 0
+    return _build()
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_selfcheck(manifest_path=REPO / "tool-surface.json", repo_root=REPO, build_server=build_server))
