@@ -105,17 +105,17 @@ def cmd_backfill_bodies(args: argparse.Namespace) -> int:
     store = service.store
     body_store = service.body_store
     fetchers = {"ministry": ministry_body, "announcement": cninfo_body_detailed}
-    db = store._conn
-    sql = "select item_id, source, source_id, source_type, published_at, title, url, doc_id from info_items where body_status='failed'"
-    params: list[str] = []
-    if args.source:
-        sql += " and source_type=?"
-        params.append(args.source)
-    sql += " order by published_at desc limit ?"
-    params.append(str(args.limit))
-    rows = db.execute(sql, params).fetchall()
+    rows = store.fetch_failed_bodies(args.source, args.limit)
     ok = skipped = failed = 0
-    for item_id, source, source_id, stype, pub, title, url, doc_id in rows:
+    for row in rows:
+        item_id = row["item_id"]
+        source = row["source"]
+        source_id = row["source_id"]
+        stype = row["source_type"]
+        pub = row["published_at"]
+        title = row["title"]
+        url = row["url"]
+        doc_id = row["doc_id"]
         body_fetcher = fetchers.get(stype)
         if body_fetcher is None or not url:
             skipped += 1

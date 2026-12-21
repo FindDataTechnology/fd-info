@@ -11,9 +11,11 @@ dependencies = [
     # 否则镜像缺包，线上表现为 `not_configured`（门静默不挂），而本机能跑。
     "pyjwt[crypto]>=2.8",
     "fd-line-auth>=0.1.2",
+    # 共享 PG 后端（FD_INFO_PG_URI 设置时走 Postgres；未设置回退 stdlib sqlite3）。
+    "psycopg[binary]>=3.2",
 ]
 
-# MCP 入口单独挂，核心契约与存储只依赖标准库 + httpx（离线可测）。
+# MCP 入口单独挂；SQLite 回退路径只依赖标准库 + httpx（离线可测），PG 路径用 psycopg。
 [project.optional-dependencies]
 server = ["fastmcp>=4.2.4,<5"]
 test = ["pytest>=7.4"]
