@@ -190,6 +190,11 @@ class _SqliteBackend:
     def adapt_entities(self, value: list[str]) -> Any:
         return json.dumps(value, ensure_ascii=False)
 
+    @property
+    def text_cast(self) -> str:
+        """参数在只有 IS NULL 这类无类型上下文时追加的方言转换（SQLite 不需要）。"""
+        return ""
+
 
 class _PgBackend:
     """PostgreSQL（psycopg v3）后端。"""
@@ -252,6 +257,13 @@ class _PgBackend:
     def adapt_entities(self, value: list[str]) -> Any:
         return Json(value)
 
+    @property
+    def text_cast(self) -> str:
+        # psycopg 对 ``%s IS NULL`` 里的裸参数推断不出类型
+        # （IndeterminateDatatype: could not determine data type of parameter $N），
+        # 需显式 ::text 给出类型上下文。
+        return "::text"
+
 
 class Store:
     def __init__(self, path: str | Path = "./fd_info.db") -> None:
@@ -312,7 +324,7 @@ class Store:
                        title=%s, summary=%s, url=%s, lang=%s,
                        entities=%s, raw_hash=%s,
                        doc_id=COALESCE(%s, doc_id),
-                       body_status=CASE WHEN %s IS NULL
+                       body_status=CASE WHEN %s{self._backend.text_cast} IS NULL
                                         THEN body_status ELSE %s END,
                        withdrawn=%s,
                        updated_at=COALESCE(%s, {self._backend.now_expr})
